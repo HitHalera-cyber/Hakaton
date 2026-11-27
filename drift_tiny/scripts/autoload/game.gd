@@ -29,6 +29,8 @@ const MODES := {
 	"koth": {"name": "King of the Hill", "players": [1, 2], "desc": "Downtown: hold the glowing zone. Alone inside you score fast, crowded it barely counts - push them out. It moves every 25 s."},
 	"soccer": {"name": "Car Soccer", "players": [1, 2], "desc": "Stadium: blue against red, push the ball into the other goal. Bots fill both teams. Custom match length, goal limit and two halves."},
 	"sumo": {"name": "Sumo", "players": [1, 2], "desc": "A round platform above the void, no walls. Push the others off, stay on yourself. 3 rounds."},
+	"tag": {"name": "Crown Chase", "players": [1, 2], "desc": "Steal the crown by bumping its holder. Keep it longest in 90 seconds."},
+	"collector": {"name": "Pickup Battle", "players": [1, 2], "desc": "Race to collect the glowing pickups. Most pickups in 90 seconds wins."},
 	"gates": {"name": "Gate Rush", "players": [1, 2], "desc": "Stadium slalom: drive through the cone gates in order. Every gate adds time, a gate taken in a drift adds more."},
 }
 
