@@ -522,7 +522,7 @@ func _start_race() -> void:
 	state = "racing"
 	for c in cars:
 		(c as Car).frozen = false
-		(c as Car).scoring.enabled = true
+		(c as Car).scoring.enabled = mode != "soccer"
 	if ghost and _ghost_best > 0.0:
 		ghost.restart_lap()
 	# Teach the core mechanic in the first races.
