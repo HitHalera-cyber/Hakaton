@@ -27,7 +27,7 @@ const MODES := {
 	"elimination": {"name": "Elimination", "players": [1, 2], "desc": "Every 20 seconds the last car is knocked out. Be the last one standing."},
 	"delivery": {"name": "Courier Rush", "players": [1, 2], "desc": "Downtown: pick up parcels and deliver them before their timers run out. Quick drops pay more. 3:00."},
 	"koth": {"name": "King of the Hill", "players": [1, 2], "desc": "Downtown: hold the glowing zone. Alone inside you score fast, crowded it barely counts - push them out. It moves every 25 s."},
-	"soccer": {"name": "Car Soccer", "players": [1, 2], "desc": "Stadium: blue against red, push the ball into the other goal. Bots fill both teams. First to 5 or 3:00."},
+	"soccer": {"name": "Car Soccer", "players": [1, 2], "desc": "Stadium: blue against red, push the ball into the other goal. Bots fill both teams. Custom match length, goal limit and two halves."},
 	"sumo": {"name": "Sumo", "players": [1, 2], "desc": "A round platform above the void, no walls. Push the others off, stay on yourself. 3 rounds."},
 	"gates": {"name": "Gate Rush", "players": [1, 2], "desc": "Stadium slalom: drive through the cone gates in order. Every gate adds time, a gate taken in a drift adds more."},
 }
@@ -46,6 +46,12 @@ var track_id := "mountain"
 var laps := 3
 var view_mode := "split"
 var reverse := false        # drive the track the other way
+var soccer_time := 180
+var soccer_goal_limit := 5
+var soccer_aim := true
+var soccer_camera := "follow"
+var weather_enabled := true
+var hazards_enabled := true
 var bots := 3               # CPU cars in race modes / hot potato
 var bot_skill := 1          # 0 easy, 1 normal, 2 hard
 var roles: Array = ["robber", "cop"]   # police chase: side of 1P and 2P
