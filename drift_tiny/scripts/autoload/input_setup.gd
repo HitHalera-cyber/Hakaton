@@ -67,8 +67,8 @@ func pad_devices() -> Array:
 	if layout == 1:
 		var connected := Input.get_connected_joypads()
 		return [-1, connected[0] if connected.size() > 0 else 0]
-	var connected := Input.get_connected_joypads()
-	return [connected[0] if connected.size() > 0 else 0, connected[1] if connected.size() > 1 else 1]
+	var pads := Input.get_connected_joypads()
+	return [pads[0] if pads.size() > 0 else 0, pads[1] if pads.size() > 1 else (1 if pads.is_empty() or pads[0] != 1 else 0)]
 
 
 func _key_events(action: String) -> Array:
