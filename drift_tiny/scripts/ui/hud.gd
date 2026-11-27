@@ -93,7 +93,10 @@ func _draw() -> void:
 	_text(Vector2(sp.position.x + 52, sp.position.y + 30), _fmt_points(car.scoring.total), 24, WHITE)
 	if car.scoring.in_chain:
 		_text(Vector2(sp.end.x - 46, sp.position.y + 30), "x%.1f" % car.scoring.multiplier, 16, PINK)
-	_text(Vector2(sp.position.x + 52, sp.position.y + 50), tr("COMBO %s" if compact else "BEST COMBO %s") % _fmt_points(car.scoring.best_combo), 12, Color(WHITE, 0.6))
+	var score_label := tr("COMBO %s" if compact else "BEST COMBO %s") % _fmt_points(car.scoring.best_combo)
+	if race.mode in RaceManager.EVENT_SCORE_MODES:
+		score_label = tr("POINTS")
+	_text(Vector2(sp.position.x + 52, sp.position.y + 50), score_label, 12, Color(WHITE, 0.6))
 	var ry := sp.position.y + 74
 	for r in rival_cars:
 		var rc := r as Car
@@ -106,6 +109,12 @@ func _draw() -> void:
 
 
 func _draw_race_info(w: float, info: Dictionary) -> void:
+	if race.mode in RaceManager.EVENT_SCORE_MODES:
+		# The mode already shows its own clock. Keep it below the score panels.
+		var line: String = race.mode_line(car)
+		var y := 76.0 if rival_cars.is_empty() else 102.0
+		_text_c(Vector2(w * 0.5, y), line, 14, PINK)
+		return
 	if not show_race_info:
 		return
 	# --- timer (top-centre)

@@ -30,7 +30,7 @@ func _ready() -> void:
 	grid.columns = 6
 	grid.add_theme_constant_override("h_separation", 26)
 	col.add_child(grid)
-	for h in ["TRACK", "MODE", "BEST RACE", "BEST LAP", "BEST DRIFT", "BEST COMBO"]:
+	for h in ["TRACK", "MODE", "BEST RACE", "BEST LAP", "BEST SCORE", "BEST COMBO"]:
 		grid.add_child(UiTheme.label(h, 13, UiTheme.DIM))
 	var any := false
 	var recs: Dictionary = SaveManager.data["records"]

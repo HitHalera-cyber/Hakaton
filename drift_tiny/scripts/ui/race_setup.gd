@@ -82,6 +82,9 @@ func _ready() -> void:
 		Widgets.OptionCycler.new("FOOTBALL CAMERA", ["Follow", "Half field", "Full field"], ["follow", "half", "full"], ["follow", "half", "full"].find(Game.soccer_camera))]
 	for opt in _football_options:
 		col.add_child(opt)
+	_football_options[0].changed.connect(func(_value): _keep_match_limit(1))
+	_football_options[1].changed.connect(func(_value): _keep_match_limit(0))
+	_keep_match_limit(1)
 	_weather = Widgets.OptionCycler.new("WEATHER", ["Off", "On"], [false, true], int(Game.weather_enabled))
 	col.add_child(_weather)
 	_hazards = Widgets.OptionCycler.new("ROAD HAZARDS", ["Off", "On"], [false, true], int(Game.hazards_enabled))
@@ -174,9 +177,9 @@ func _refresh_info() -> void:
 	_desc.text = tr(Game.MODES[m]["desc"])
 	for opt in _football_options:
 		opt.visible = m == "soccer"
-	_hazards.visible = not RaceManager.FIELD_MODES.has(m)
 	var arena: bool = m in ["gymkhana", "training"]
 	var city: bool = m in RaceManager.CITY_MODES or RaceManager.FIELD_MODES.has(m)
+	_hazards.visible = not (arena or city)
 	_laps.visible = not (m in ["practice", "championship", "gymkhana", "training", "tandem", "elimination"] or city)
 	_track.visible = not (arena or city)
 	var tid: String = "arena" if arena else (("city" if m in RaceManager.CITY_MODES else str(RaceManager.FIELD_MODES.get(m, "city"))) if city else str(_track.value()))
@@ -197,13 +200,13 @@ func _refresh_info() -> void:
 	else:
 		_track_name.text = td.name
 	var lines: PackedStringArray = [tr(td.subtitle)]
-	var rec := SaveManager.get_record(td.id, m if m != "practice" else "practice")
+	var rec := SaveManager.get_record(td.id, Game.record_mode(m))
 	if rec.has("best_time"):
 		lines.append(tr("Best race (3 laps): %s") % RaceHUD.format_time(float(rec["best_time"])))
 	if rec.has("best_lap"):
 		lines.append(tr("Best lap: %s") % RaceHUD.format_time(float(rec["best_lap"])))
 	if rec.has("best_score"):
-		lines.append(tr("Best drift score: %s") % RaceHUD._fmt_points(int(rec["best_score"])))
+		lines.append(tr("Best score: %s" if m in RaceManager.EVENT_SCORE_MODES else "Best drift score: %s") % RaceHUD._fmt_points(int(rec["best_score"])))
 	if not td.arena:
 		lines.append(tr("Surface: %s    Target lap: %s") % [tr(td.surface.capitalize()), RaceHUD.format_time(td.target_lap)])
 	if not city and m != "elimination":
@@ -217,6 +220,14 @@ func _refresh_info() -> void:
 			lines.append(("  [x] " if st[k] else "  [ ] ") + tr(texts[k]))
 	_record.text = "\n".join(lines)
 	_car_preview.stats = CarStats.build(str(_car1.value()))
+
+
+## Keep the limit just chosen and restore the default on the other control.
+func _keep_match_limit(other: int) -> void:
+	if _football_options[0].value() == 0 and _football_options[1].value() == 0:
+		var option: Widgets.OptionCycler = _football_options[other]
+		var default_limit := 180 if other == 0 else 5
+		option.step(option.values.find(default_limit) - option.index)
 
 
 func _on_start() -> void:

@@ -27,7 +27,7 @@ const MODES := {
 	"elimination": {"name": "Elimination", "players": [1, 2], "desc": "Every 20 seconds the last car is knocked out. Be the last one standing."},
 	"delivery": {"name": "Courier Rush", "players": [1, 2], "desc": "Downtown: pick up parcels and deliver them before their timers run out. Quick drops pay more. 3:00."},
 	"koth": {"name": "King of the Hill", "players": [1, 2], "desc": "Downtown: hold the glowing zone. Alone inside you score fast, crowded it barely counts - push them out. It moves every 25 s."},
-	"soccer": {"name": "Car Soccer", "players": [1, 2], "desc": "Stadium: blue against red, push the ball into the other goal. Bots fill both teams. Custom match length, goal limit and two halves."},
+	"soccer": {"name": "Car Soccer", "players": [1, 2], "desc": "Stadium: blue against red, push the ball into the other goal. An extra bot joins if needed to even the teams. Set the time and goal limits."},
 	"sumo": {"name": "Sumo", "players": [1, 2], "desc": "A round platform above the void, no walls. Push the others off, stay on yourself. 3 rounds."},
 	"tag": {"name": "Crown Chase", "players": [1, 2], "desc": "Steal the crown by bumping its holder. Keep it longest in 90 seconds."},
 	"collector": {"name": "Pickup Battle", "players": [1, 2], "desc": "Race to collect the glowing pickups. Most pickups in 90 seconds wins."},
@@ -164,7 +164,13 @@ func modes_for(player_count: int) -> Array:
 
 
 func mode_name(key: String) -> String:
+	if key == "soccer_match":
+		return "Car Soccer (match points)"
 	return MODES.get(key, {}).get("name", key)
+
+## Old football records used a different scoring scale.
+func record_mode(mode: String) -> String:
+	return "soccer_match" if mode == "soccer" else mode
 
 
 func color_from_index(i: int) -> Color:

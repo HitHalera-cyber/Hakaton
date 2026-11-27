@@ -13,6 +13,7 @@ const FIELD_MODES := {"tag": "stadium", "collector": "stadium", "soccer": "stadi
 ## Smallest number of cars a party mode makes sense with (bots fill up).
 const MIN_CARS := {"tag": 2, "collector": 2, "bomb": 4, "koth": 3, "soccer": 2, "sumo": 3, "elimination": 4}
 const BOT_MODES := ["time_attack", "drift_attack", "practice", "versus", "coop", "elimination"]
+const EVENT_SCORE_MODES := ["soccer", "tag", "collector"]
 const BOT_SKILL := [0.82, 0.92, 1.02]
 const FINISH_GRACE := 20.0
 const COOP_TARGETS := [1500, 3500, 6000]   # team points per lap: bronze/silver/gold
@@ -67,7 +68,7 @@ var _rf := 0
 var _rf_end := 0
 var _replay_car: Car
 var photo: PhotoMode
-var game: RefCounted                 # PoliceChase / HotPotato / Elimination
+var game: RefCounted                 # Special mode rules
 var _cash_layer: Node2D
 
 
@@ -263,7 +264,11 @@ func _spawn_field() -> void:
 		car.controller = PlayerController.new(p + 1, Game.players == 1)
 		humans.append(car)
 	var skill: float = [0.8, 0.9, 1.0][clampi(Game.bot_skill, 0, 2)]
-	for k in maxi(Game.bots, int(MIN_CARS.get(mode, 0)) - Game.players):
+	var bot_count := maxi(Game.bots, int(MIN_CARS.get(mode, 0)) - Game.players)
+	if mode == "soccer":
+		# An odd roster gives one side an extra attacker or keeper.
+		bot_count += (humans.size() + bot_count) % 2
+	for k in bot_count:
 		var bc := _make_car(RIVAL_CARS[k % RIVAL_CARS.size()], k + Game.players)
 		bc.display_name = RIVAL_NAMES[k % RIVAL_NAMES.size()]
 		bc.tag_color = Color(0.85, 0.85, 0.9)
@@ -498,7 +503,8 @@ func _physics_process(delta: float) -> void:
 			_tick_countdown(delta)
 		"racing":
 			race_time += delta
-			_record()
+			if mode not in EVENT_SCORE_MODES:
+				_record()
 			_tick_racing(delta)
 		"replay":
 			_tick_replay()
@@ -525,11 +531,11 @@ func _start_race() -> void:
 	state = "racing"
 	for c in cars:
 		(c as Car).frozen = false
-		(c as Car).scoring.enabled = mode not in ["soccer", "tag", "collector"]
+		(c as Car).scoring.enabled = mode not in EVENT_SCORE_MODES
 	if ghost and _ghost_best > 0.0:
 		ghost.restart_lap()
 	# Teach the core mechanic in the first races.
-	if first and mode != "training" and int(SaveManager.data["stats"]["races"]) < 5:
+	if first and mode not in EVENT_SCORE_MODES and mode != "training" and int(SaveManager.data["stats"]["races"]) < 5:
 		for h in humans:
 			views.message_for(h, tr("Handbrake into corners to drift! Drifting charges a BOOST."), UiTheme.CYAN, 5.0, false)
 
@@ -729,6 +735,7 @@ func _end_race() -> void:
 	for c in cars:
 		(c as Car).scoring.bank()
 		(c as Car).scoring.enabled = false
+		(c as Car).frozen = true
 	if not _begin_replay():
 		_show_results()
 
@@ -844,6 +851,7 @@ func _show_results() -> void:
 	var notes: Array = []
 	var ranked := _ranking()
 	var winner: Car = ranked[0]
+	var event_score := mode in EVENT_SCORE_MODES
 	var any_human_finished := false
 	for i in ranked.size():
 		var c: Car = ranked[i]
@@ -862,14 +870,18 @@ func _show_results() -> void:
 			var key := str(info["name"])
 			table[key] = int(table.get(key, 0)) + gained
 			pts = "+%d (%d)" % [gained, table[key]]
-		rows.append([
-			"%d." % (i + 1), info["name"],
-			_time_cell(c, info),
-			RaceHUD.format_time(float(info["best_lap"])),
-			RaceHUD._fmt_points(c.scoring.total), RaceHUD._fmt_points(c.scoring.best_combo),
-			pts if mode == "championship" else ("+%d CR" % reward if reward > 0 else ""),
-		])
-		row_colors.append(c.tag_color if c.player_index > 0 else UiTheme.DIM)
+		var row := ["%d." % (i + 1), info["name"], _time_cell(c, info)]
+		if event_score:
+			row.append(RaceHUD._fmt_points(c.scoring.total))
+		else:
+			row.append_array([RaceHUD.format_time(float(info["best_lap"])),
+				RaceHUD._fmt_points(c.scoring.total), RaceHUD._fmt_points(c.scoring.best_combo)])
+		row.append(pts if mode == "championship" else ("+%d CR" % reward if reward > 0 else ""))
+		rows.append(row)
+		if game is CarSoccer:
+			row_colors.append(c.badge_color)
+		else:
+			row_colors.append(c.tag_color if c.player_index > 0 else UiTheme.DIM)
 	if any_human_finished:
 		SaveManager.mark_track_finished(Game.track_id, Game.tracks.size())
 		if humans.size() == 2:
@@ -897,6 +909,8 @@ func _show_results() -> void:
 		"police", "bomb", "elimination", "delivery", "koth", "soccer", "sumo", "gates", "tag", "collector":
 			title = game.title()
 	var columns := ["#", "DRIVER", "TIME", "BEST LAP", "DRIFT", "BEST COMBO", "CHAMP" if mode == "championship" else "REWARD"]
+	if event_score:
+		columns = ["#", "DRIVER", "MATCH STATS", "POINTS", "REWARD"]
 	var buttons: Array = []
 	if Game.championship_active():
 		if int(Game.championship["index"]) + 1 < Game.championship["tracks"].size():
@@ -925,7 +939,7 @@ func _duel_notes(ranked: Array, notes: Array) -> void:
 		return
 	var a := humans[0] as Car
 	var b := humans[1] as Car
-	var by_score: bool = mode in ["drift_attack", "gymkhana", "tandem", "police"]
+	var by_score: bool = mode in ["drift_attack", "gymkhana", "tandem", "police", "collector"]
 	var winner := 0 if ranked.find(a) < ranked.find(b) else 1
 	if game is PoliceChase:
 		# Different sides: the side that won the chase wins the duel.
@@ -936,7 +950,14 @@ func _duel_notes(ranked: Array, notes: Array) -> void:
 	if by_score and a.scoring.total == b.scoring.total and not (game is PoliceChase and (a in (game as PoliceChase).cops) != (b in (game as PoliceChase).cops)):
 		winner = -1
 	var line := ""
-	if by_score or laps_total == 0:
+	if game is CarSoccer:
+		var soccer := game as CarSoccer
+		winner = -1 if soccer.score[0] == soccer.score[1] else (0 if soccer.score[0] > soccer.score[1] else 1)
+		line = "1P %d — 2P %d" % [soccer.score[0], soccer.score[1]]
+	elif mode == "tag" and is_equal_approx(game.points[a], game.points[b]):
+		winner = -1
+		line = "1P %s — 2P %s" % [game.cell(a), game.cell(b)]
+	elif by_score or laps_total == 0:
 		line = "1P %s — 2P %s" % [RaceHUD._fmt_points(a.scoring.total), RaceHUD._fmt_points(b.scoring.total)]
 	else:
 		var ta := RaceHUD.format_time(float(racers[a]["finish_time"])) if racers[a]["finished"] else tr("DNF")
@@ -999,7 +1020,12 @@ func _reward(c: Car, info: Dictionary, place: int) -> int:
 	var r := int(c.scoring.total / 40)
 	if info["finished"]:
 		r += 50
-	if cars.size() > 1 and mode != "coop":
+	if game is CarSoccer:
+		var soccer := game as CarSoccer
+		var team := soccer.team_of(c)
+		var difference: int = soccer.score[team] - soccer.score[1 - team]
+		r += 150 if difference > 0 else (90 if difference == 0 else 50)
+	elif cars.size() > 1 and mode != "coop":
 		r += [150, 90, 50, 20][mini(place, 3)]
 	if mode == "time_attack" and info["finished"] and laps_total > 0:
 		if float(info["best_lap"]) <= track_data.target_lap:
@@ -1038,7 +1064,7 @@ func _save_records(c: Car, info: Dictionary, notes: Array) -> void:
 		"best_combo": c.scoring.best_combo,
 		"car": c.stats.id,
 	}
-	var key_mode := mode if laps_total == 0 or laps_total == 3 else "%s_%d" % [mode, laps_total]
+	var key_mode := Game.record_mode(mode) if laps_total == 0 or laps_total == 3 else "%s_%d" % [mode, laps_total]
 	var improved := SaveManager.submit_record(track_data.id, key_mode, result)
 	for f in improved:
 		match f:
@@ -1047,8 +1073,8 @@ func _save_records(c: Car, info: Dictionary, notes: Array) -> void:
 			"lap":
 				notes.append(tr("%dP: new best lap!") % c.player_index)
 			"score":
-				notes.append(tr("%dP: new drift record!") % c.player_index)
-	SaveManager.add_stats(c.scoring.total, c.scoring.best_combo, c.distance_driven)
+				notes.append(tr("%dP: new points record!" if mode in EVENT_SCORE_MODES else "%dP: new drift record!") % c.player_index)
+	SaveManager.add_stats(0 if mode in EVENT_SCORE_MODES else c.scoring.total, c.scoring.best_combo, c.distance_driven)
 	if c.scoring.drifts_banked > 0:
 		SaveManager.unlock_achievement("first_drift")
 	if c.scoring.best_combo >= 3000:
