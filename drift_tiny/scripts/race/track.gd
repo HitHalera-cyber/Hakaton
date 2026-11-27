@@ -508,6 +508,8 @@ func _draw_shortcuts(tb: TriBatch) -> void:
 
 ## Oil slicks, gravel, ice patches and boost pads on the road.
 func _draw_hazards(tb: TriBatch) -> void:
+	if not Game.hazards_enabled and not data.arena:
+		return
 	for h in data.hazards:
 		var p: Vector2 = h["pos"]
 		var r: float = h["r"]
