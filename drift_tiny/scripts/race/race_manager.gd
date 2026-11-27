@@ -9,9 +9,9 @@ const RIVAL_CARS := ["sport", "retro", "rally", "custom", "jdm", "classic"]
 ## Modes on the city map, and the track modes where bots can join.
 const CITY_MODES := ["police", "bomb", "delivery", "koth"]
 ## Modes on the open maps, and which map each one uses.
-const FIELD_MODES := {"soccer": "stadium", "gates": "stadium", "sumo": "sumo"}
+const FIELD_MODES := {"tag": "stadium", "collector": "stadium", "soccer": "stadium", "gates": "stadium", "sumo": "sumo"}
 ## Smallest number of cars a party mode makes sense with (bots fill up).
-const MIN_CARS := {"bomb": 4, "koth": 3, "soccer": 2, "sumo": 3, "elimination": 4}
+const MIN_CARS := {"tag": 2, "collector": 2, "bomb": 4, "koth": 3, "soccer": 2, "sumo": 3, "elimination": 4}
 const BOT_MODES := ["time_attack", "drift_attack", "practice", "versus", "coop", "elimination"]
 const BOT_SKILL := [0.82, 0.92, 1.02]
 const FINISH_GRACE := 20.0
@@ -286,6 +286,9 @@ func _spawn_field() -> void:
 			var cs := CarSoccer.new()
 			game = cs
 			cs.setup(self, blue, red)
+		"tag", "collector":
+			game = preload("res://scripts/race/stadium_party.gd").new()
+			game.setup(self, cars)
 		"sumo":
 			game = Sumo.new()
 			game.setup(self, cars)
@@ -522,7 +525,7 @@ func _start_race() -> void:
 	state = "racing"
 	for c in cars:
 		(c as Car).frozen = false
-		(c as Car).scoring.enabled = mode != "soccer"
+		(c as Car).scoring.enabled = mode not in ["soccer", "tag", "collector"]
 	if ghost and _ghost_best > 0.0:
 		ghost.restart_lap()
 	# Teach the core mechanic in the first races.
@@ -891,7 +894,7 @@ func _show_results() -> void:
 			title = tr("TEAM %s — %s") % [RaceHUD._fmt_points(team), tr(medal)]
 		"versus", "drift_attack", "championship", "time_attack", "ghost":
 			title = tr("%s WINS!") % (racers[winner]["name"] as String) if cars.size() > 1 else tr("FINISHED")
-		"police", "bomb", "elimination", "delivery", "koth", "soccer", "sumo", "gates":
+		"police", "bomb", "elimination", "delivery", "koth", "soccer", "sumo", "gates", "tag", "collector":
 			title = game.title()
 	var columns := ["#", "DRIVER", "TIME", "BEST LAP", "DRIFT", "BEST COMBO", "CHAMP" if mode == "championship" else "REWARD"]
 	var buttons: Array = []
@@ -985,7 +988,7 @@ func _ranking() -> Array:
 			return (a as Car).scoring.total > (b as Car).scoring.total)
 		return order
 	match mode:
-		"drift_attack", "coop", "practice", "gymkhana", "tandem", "training", "police", "delivery", "koth", "soccer", "sumo", "gates":
+		"drift_attack", "coop", "practice", "gymkhana", "tandem", "training", "police", "delivery", "koth", "soccer", "sumo", "gates", "tag", "collector":
 			order.sort_custom(func(a, b): return (a as Car).scoring.total > (b as Car).scoring.total)
 		_:
 			order.sort_custom(func(a, b): return int(racers[a]["position"]) < int(racers[b]["position"]))
