@@ -460,7 +460,8 @@ func _bump_car(o: Car, n: Vector2, pre: Vector2) -> void:
 		return
 	var m1 := stats.mass
 	var m2 := o.stats.mass
-	var j := -(1.0 + 0.35) * rel / (1.0 / m1 + 1.0 / m2)
+	var restitution := 0.85 if Game.mode == "soccer" else 0.35
+	var j := -(1.0 + restitution) * rel / (1.0 / m1 + 1.0 / m2)
 	velocity += n * j / m1
 	o.velocity -= n * j / m2
 	_bump_cd = 0.12
