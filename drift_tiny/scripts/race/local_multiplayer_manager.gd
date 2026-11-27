@@ -48,7 +48,7 @@ func build_views() -> void:
 	race.add_child(row)
 	var view_count := 1 if humans.size() == 1 or shared_view else 2
 	var first_vp: SubViewport = null
-	var weather_kind := Weather.kind_for_theme(track_data.theme)
+	var weather_kind := Weather.kind_for_theme(track_data.theme) if Game.weather_enabled else "none"
 	for i in view_count:
 		var slot := Control.new()
 		slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -81,6 +81,9 @@ func build_views() -> void:
 			cam.targets = humans.duplicate()
 		else:
 			cam.targets = [humans[i]]
+		if Game.mode == "soccer" and Game.soccer_camera != "follow":
+			cam.field_rect = track_data.arena_rect
+			cam.field_view = Game.soccer_camera
 		cam.snap_to_targets()
 		cameras.append(cam)
 		var layer := CanvasLayer.new()
