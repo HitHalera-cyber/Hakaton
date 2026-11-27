@@ -6,8 +6,8 @@ extends Node
 ##    camera, HUD and minimap (both views render the same World2D);
 ##  * two players, "shared" — one camera framing both cars, two compact HUDs;
 ##    if the cars get too far apart the trailing one is brought back.
-## Each view renders the world at half resolution (480x270 for a full screen)
-## and is scaled up 2x with nearest filtering for crisp pixels.
+## Follow uses the graphics preset’s pixel size. Wider football views render
+## at full viewport resolution to retain details when zoomed out.
 
 var race: Node
 var world: Node2D
@@ -80,12 +80,11 @@ func build_views() -> void:
 			cam.targets = humans.duplicate()
 		else:
 			cam.targets = [humans[i]]
-		if Game.mode == "soccer" and Game.soccer_camera != "follow":
-			cam.field_rect = track_data.arena_rect
-			cam.field_view = Game.soccer_camera
+		if race.mode == "soccer":
+			cam.set_field_view(Game.soccer_camera, track_data.arena_rect, track_data.bounds)
 		else:
 			cam.set_bounds(track_data.bounds)
-		cam.snap_to_targets()
+			cam.snap_to_targets()
 		cameras.append(cam)
 		var layer := CanvasLayer.new()
 		vp.add_child(layer)
@@ -111,6 +110,31 @@ func build_views() -> void:
 			(huds[-1] as RaceHUD).show_race_info = false
 	for c in cars:
 		(c as Car).set_shake_callback(_shake_for.bind(c))
+
+
+## An unassigned device returns false so other controls can handle it.
+func cycle_football_camera(device := -1) -> bool:
+	var player := -1
+	if device >= 0:
+		player = InputSetup.pad_devices().find(device)
+		if player == -1:
+			return false
+		if cameras.size() == 1:
+			player = 0
+	for i in cameras.size():
+		if player >= 0 and player != i:
+			continue
+		var cam: CameraController = cameras[i]
+		var modes := CameraController.FIELD_VIEWS
+		var next := (modes.find(cam.field_view) + 1) % modes.size()
+		cam.set_field_view(modes[next], track_data.arena_rect, track_data.bounds)
+		var message := tr("CAMERA · %s") % tr(CameraController.FIELD_VIEW_LABELS[next])
+		if shared_view:
+			for car in humans:
+				message_for(car, message, UiTheme.CYAN, 1.1, false)
+		else:
+			message_for(humans[i], message, UiTheme.CYAN, 1.1, false)
+	return true
 
 
 func _add_hud(parent: Control, car: Car, compact: bool) -> void:

@@ -67,8 +67,3 @@ static func apply_to_view(svc: SubViewportContainer) -> void:
 	for key in post.keys():
 		mat.set_shader_parameter(key, post[key])
 	svc.material = mat
-	# Keep source_size right when the container is resized.
-	var update := func():
-		mat.set_shader_parameter("source_size", svc.size / float(svc.stretch_shrink))
-	svc.resized.connect(update)
-	update.call()

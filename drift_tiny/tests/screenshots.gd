@@ -276,16 +276,18 @@ func _football_options() -> void:
 	Game.goto("setup")
 	await _wait(0.25)
 	await _shot("football_setup")
-	for camera in ["follow", "half", "full"]:
-		Game.soccer_camera = camera
-		Game.view_mode = "shared" if camera == "half" else "split"
-		Game.goto("race")
-		await _wait(0.25)
-		var race := get_tree().current_scene as RaceManager
-		race._start_race()
+	Game.soccer_camera = "follow"
+	Game.view_mode = "split"
+	Game.goto("race")
+	await _wait(0.25)
+	var race := get_tree().current_scene as RaceManager
+	race._start_race()
+	# Capture each mode within the same match, including the first frame layout.
+	for camera in CameraController.FIELD_VIEWS:
 		await _wait(0.25)
 		await _shot("football_" + camera)
-	var race := get_tree().current_scene as RaceManager
+		if camera != "full":
+			race.views.cycle_football_camera()
 	race.race_time = Game.soccer_time * 0.5
 	await _wait(0.25)
 	await _shot("football_halftime")

@@ -79,7 +79,7 @@ func _ready() -> void:
 		Widgets.OptionCycler.new("MATCH TIME", ["1 min", "3 min", "5 min", "10 min", "Unlimited"], [60, 180, 300, 600, 0], [60, 180, 300, 600, 0].find(Game.soccer_time)),
 		Widgets.OptionCycler.new("GOAL LIMIT", ["3", "5", "10", "15", "Unlimited"], [3, 5, 10, 15, 0], [3, 5, 10, 15, 0].find(Game.soccer_goal_limit)),
 		Widgets.OptionCycler.new("BALL ASSIST", ["Off", "On"], [false, true], int(Game.soccer_aim)),
-		Widgets.OptionCycler.new("FOOTBALL CAMERA", ["Follow", "Half field", "Full field"], ["follow", "half", "full"], ["follow", "half", "full"].find(Game.soccer_camera))]
+		Widgets.OptionCycler.new("FOOTBALL CAMERA", CameraController.FIELD_VIEW_LABELS, CameraController.FIELD_VIEWS, CameraController.FIELD_VIEWS.find(Game.soccer_camera))]
 	for opt in _football_options:
 		col.add_child(opt)
 	_football_options[0].changed.connect(func(_value): _keep_match_limit(1))

@@ -201,6 +201,34 @@ func _test_options() -> void:
 		var visible_size := cam.get_viewport_rect().size / cam.zoom
 		_check(cam._desired() == center and visible_size.x >= race.track_data.arena_rect.size.x + 2.0 * Fields.GOAL_DEPTH and visible_size.y >= race.track_data.arena_rect.size.y, "Full-pitch camera fits the field in a split viewport")
 	_check(not race.day_cycle.enabled and not Game.raining and race.views.weathers[0].kind == "none", "Weather off disables simulation and particles")
+	var left: CameraController = race.views.cameras[0]
+	var right: CameraController = race.views.cameras[1]
+	var left_view := left.get_viewport().get_parent() as SubViewportContainer
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_C
+	key.pressed = true
+	race._unhandled_input(key)
+	await get_tree().process_frame
+	_check(left.field_view == "follow" and right.field_view == "follow", "C changes both football cameras and wraps to follow")
+	_check(left_view.stretch_shrink == int(GraphicsStyle.current()["shrink"]) and left.zoom == Vector2.ONE, "Follow restores the preset resolution and zoom")
+	var follow_width := left.get_viewport_rect().size.x / left.zoom.x
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_LEFT_SHOULDER
+	pad.device = InputSetup.pad_devices()[0]
+	pad.pressed = true
+	race._unhandled_input(pad)
+	await get_tree().process_frame
+	_check(left.field_view == "wide" and right.field_view == "follow", "LB changes only the assigned split-screen view")
+	_check(left_view.stretch_shrink == 1 and left.get_viewport_rect().size.x / left.zoom.x > follow_width * 1.3, "Wide follow increases world coverage and renders at full resolution")
+	_check(left.post_material == left_view.material, "Changing resolution keeps the original preset shader")
+	key.echo = true
+	race._unhandled_input(key)
+	_check(left.field_view == "wide" and right.field_view == "follow", "Holding C does not repeat camera changes")
+	race.state = "results"
+	key.echo = false
+	race._unhandled_input(key)
+	_check(left.field_view == "wide", "Finished matches ignore camera controls")
+
 	race.free()
 
 	SaveManager.data["settings"]["dynamic_weather"] = true

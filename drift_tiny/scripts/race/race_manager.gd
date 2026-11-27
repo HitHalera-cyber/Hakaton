@@ -539,6 +539,9 @@ func _start_race() -> void:
 		(c as Car).scoring.enabled = mode not in EVENT_SCORE_MODES
 	if ghost and _ghost_best > 0.0:
 		ghost.restart_lap()
+	if first and mode == "soccer":
+		for h in humans:
+			views.message_for(h, tr("C / LB — change camera"), UiTheme.CYAN, 3.0, false)
 	# Teach the core mechanic in the first races.
 	if first and mode not in EVENT_SCORE_MODES and mode != "training" and int(SaveManager.data["stats"]["races"]) < 5:
 		for h in humans:
@@ -839,6 +842,15 @@ func _finish_replay() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if mode == "soccer" and state in ["countdown", "racing"] and not get_tree().paused:
+		var camera_changed := false
+		if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_C:
+			camera_changed = views.cycle_football_camera()
+		elif event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_LEFT_SHOULDER:
+			camera_changed = views.cycle_football_camera(event.device)
+		if camera_changed:
+			get_viewport().set_input_as_handled()
+			return
 	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_F2:
 		if state in ["racing", "countdown", "replay"] and not get_tree().paused:
 			photo.open()

@@ -3,9 +3,14 @@ extends Camera2D
 ## Top-down camera: no rotation, no perspective. Follows one car with a little
 ## look-ahead, or frames several cars at once (shared-screen two-player mode).
 
+const FIELD_VIEWS := ["follow", "wide", "half", "full"]
+const FIELD_VIEW_LABELS := ["Follow", "Wide", "Half field", "Full field"]
+const WIDE_ZOOM := 0.72
+
 var targets: Array = []
 var field_view := "follow"
 var field_rect := Rect2()
+var _view_scale := 1.0
 var min_zoom := 0.6
 var follow_speed := 6.0
 var lookahead := 0.32
@@ -31,6 +36,19 @@ func set_bounds(r: Rect2) -> void:
 	limit_top = int(r.position.y)
 	limit_right = int(r.end.x)
 	limit_bottom = int(r.end.y)
+
+
+func set_field_view(mode: String, pitch: Rect2, bounds: Rect2) -> void:
+	field_view = mode if mode in FIELD_VIEWS else "follow"
+	field_rect = pitch
+	var container := get_viewport().get_parent() as SubViewportContainer
+	var style_shrink := int(GraphicsStyle.current()["shrink"])
+	container.stretch_shrink = style_shrink if field_view == "follow" else 1
+	_view_scale = float(style_shrink) / container.stretch_shrink
+	var tracks_cars := field_view in ["follow", "wide"]
+	set_bounds(bounds if tracks_cars else Rect2(-10000000, -10000000, 20000000, 20000000))
+	zoom = Vector2.ONE * _view_scale * (WIDE_ZOOM if field_view == "wide" else 1.0)
+	snap_to_targets()
 
 
 func snap_to_targets() -> void:
@@ -70,7 +88,7 @@ func _pos_of(n: Node2D) -> Vector2:
 
 func _process(delta: float) -> void:
 	_focus = _focus.lerp(_desired(), 1.0 - exp(-follow_speed * delta))
-	if field_view != "follow":
+	if field_view in ["half", "full"]:
 		var size := field_rect.size
 		if field_view == "half":
 			size.x *= 0.5
@@ -104,7 +122,8 @@ func _fit_zoom(delta: float) -> void:
 		r = r.expand((t as Node2D).global_position)
 	r = r.grow(60.0)
 	var z := minf(view.x / maxf(r.size.x, 1.0), view.y / maxf(r.size.y, 1.0))
-	z = clampf(z, min_zoom, 1.0)
+	var max_zoom := _view_scale * (WIDE_ZOOM if field_view == "wide" else 1.0)
+	z = clampf(z, min_zoom * _view_scale, max_zoom)
 	var cur := lerpf(zoom.x, z, 1.0 - exp(-3.0 * delta))
 	zoom = Vector2(cur, cur)
 
@@ -113,7 +132,7 @@ func _fit_zoom(delta: float) -> void:
 func targets_fit() -> bool:
 	if targets.size() < 2:
 		return true
-	var view := get_viewport_rect().size / min_zoom
+	var view := get_viewport_rect().size / (min_zoom * _view_scale)
 	var r := Rect2((targets[0] as Node2D).global_position, Vector2.ZERO)
 	for t in targets:
 		r = r.expand((t as Node2D).global_position)
