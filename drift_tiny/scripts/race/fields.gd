@@ -19,6 +19,12 @@ static func build(t: Track) -> void:
 		t._add_layer("Glow", 7, func(ci: Node2D): Fields.draw_sumo_glow(t, ci), false, true)
 
 
+static func swap_goals(t: Track) -> void:
+	t.soccer_sides_swapped = true
+	(t.get_node("Ground") as Node2D).queue_redraw()
+	(t.get_node("Scenery") as Node2D).queue_redraw()
+
+
 ## Pitch walls with a gap for each goal, and the goal boxes behind them.
 static func _stadium_walls(t: Track) -> void:
 	var r := t.data.arena_rect
@@ -106,10 +112,11 @@ static func draw_stadium(t: Track, ci: Node2D) -> void:
 		var box := Rect2(gx - (0.0 if side < 0.0 else w), c.y - h * 0.5, w, h)
 		tb.rect(box, line, false, 2.0)
 		tb.circle(Vector2(gx - side * 95.0, c.y), 3.0, line)
-		# Goal box floor: blue on the left, red on the right.
+		# Goal box floor.
 		var gr := Rect2(gx if side > 0.0 else gx - GOAL_DEPTH, c.y - data.goal_h * 0.5, GOAL_DEPTH, data.goal_h)
-		tb.rect(gr, Color("2f3550") if side < 0.0 else Color("502f35"))
-		var col := Color("3a7bff") if side < 0.0 else Color("ff3a4a")
+		var blue_goal: bool = (side < 0.0) != t.soccer_sides_swapped
+		tb.rect(gr, Color("2f3550") if blue_goal else Color("502f35"))
+		var col := Color("3a7bff") if blue_goal else Color("ff3a4a")
 		tb.line(Vector2(gx, c.y - data.goal_h * 0.5), Vector2(gx, c.y + data.goal_h * 0.5), Color(col, 0.9), 3.0)
 	tb.flush(ci)
 
@@ -133,7 +140,8 @@ static func draw_stadium_top(t: Track, ci: Node2D) -> void:
 	for side in [-1.0, 1.0]:
 		var gx: float = r.position.x if side < 0.0 else r.end.x
 		var back: float = gx + side * GOAL_DEPTH
-		var col := Color("3a7bff") if side < 0.0 else Color("ff3a4a")
+		var blue_goal: bool = (side < 0.0) != t.soccer_sides_swapped
+		var col := Color("3a7bff") if blue_goal else Color("ff3a4a")
 		var top := c.y - data.goal_h * 0.5
 		var bot := c.y + data.goal_h * 0.5
 		var yy := top

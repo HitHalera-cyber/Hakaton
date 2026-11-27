@@ -94,6 +94,7 @@ var data: TrackData
 var pal: Dictionary = {}
 var theme_name := "mountain"
 var night := false
+var soccer_sides_swapped := false
 var wall_left := PackedVector2Array()
 var wall_right := PackedVector2Array()
 

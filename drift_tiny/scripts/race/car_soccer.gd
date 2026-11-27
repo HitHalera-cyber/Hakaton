@@ -78,6 +78,7 @@ func tick(dt: float) -> void:
 			else Game.soccer_goal_limit > 0 and score[0] + score[1] >= ceili(Game.soccer_goal_limit * 0.5)
 	if half == 1 and halftime:
 		half = 2
+		Fields.swap_goals(race.track)
 		kickoff_team = 1
 		_pause = 0.0
 		kickoff()

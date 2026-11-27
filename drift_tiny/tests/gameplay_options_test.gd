@@ -51,9 +51,11 @@ func _test_soccer() -> void:
 	var blue: Car = race.humans[0]
 	var red: Car = race.humans[1]
 	var teammate: Car = soccer.teams[0][1]
+	var opposing_bot: Car = soccer.teams[1][1]
 	var rect := race.track_data.arena_rect
 	var cy := rect.get_center().y
 	_check(soccer.teams[0].size() == 2 and soccer.teams[1].size() == 2, "Odd bot requests create equal teams")
+	_check(teammate.stats.id == opposing_bot.stats.id, "Opposing bots have matching car specs")
 	_check(not blue.scoring.enabled, "Football disables drift scoring")
 	_check(blue.position.x < rect.get_center().x and red.position.x > rect.get_center().x, "Teams start on opposite sides")
 	_check(blue.position.distance_to(soccer.ball) < red.position.distance_to(soccer.ball), "Blue has the opening kickoff")
@@ -81,7 +83,7 @@ func _test_soccer() -> void:
 	race.race_time = 30.0
 	blue.boost_t = 1.0
 	soccer.tick(STEP)
-	_check(soccer.half == 2 and not soccer.attacks_right(0) and blue.position.x > rect.get_center().x, "Timed halftime swaps teams and kickoff poses")
+	_check(soccer.half == 2 and race.track.soccer_sides_swapped and not soccer.attacks_right(0) and blue.position.x > rect.get_center().x, "Timed halftime swaps teams and kickoff poses")
 	_check(blue.boost_t == 0.0 and soccer.score == [2, 0], "Halftime clears active boost and keeps the score")
 	soccer.ball = Vector2(rect.position.x - 10, cy)
 	soccer.last_touch = blue

@@ -286,6 +286,9 @@ func _football_options() -> void:
 		await _wait(0.25)
 		await _shot("football_" + camera)
 	var race := get_tree().current_scene as RaceManager
+	race.race_time = Game.soccer_time * 0.5
+	await _wait(0.25)
+	await _shot("football_halftime")
 	(race.game as CarSoccer).score = [2, 1]
 	race._end_race()
 	await _wait(0.25)

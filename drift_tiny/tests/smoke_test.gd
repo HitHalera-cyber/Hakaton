@@ -117,10 +117,9 @@ func _race(cfg: Dictionary) -> void:
 		return
 	if cfg.get("mirror", false):
 		var soccer := race.game as CarSoccer
-		for i in soccer.teams[0].size():
-			var left: Car = soccer.teams[0][i]
-			var right: Car = soccer.teams[1][i]
-			right.stats = CarStats.build(left.stats.id)
+		var first: Car = soccer.teams[0][0]
+		var second: Car = soccer.teams[1][0]
+		second.stats = CarStats.build(first.stats.id)
 	for h in race.humans:
 		if race.track_data.city:
 			(h as Car).controller = CityDriver.new(race.track_data, 9, 0.9)

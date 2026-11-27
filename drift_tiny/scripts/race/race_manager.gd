@@ -269,7 +269,12 @@ func _spawn_field() -> void:
 		# An odd roster gives one side an extra attacker or keeper.
 		bot_count += (humans.size() + bot_count) % 2
 	for k in bot_count:
-		var bc := _make_car(RIVAL_CARS[k % RIVAL_CARS.size()], k + Game.players)
+		var car_slot := k
+		if mode == "soccer":
+			# Use the same car for opposing bots. In solo play the first bot
+			# fills the opposing human slot before pairs start.
+			car_slot = floori((k + (2 - Game.players)) / 2.0)
+		var bc := _make_car(RIVAL_CARS[car_slot % RIVAL_CARS.size()], k + Game.players)
 		bc.display_name = RIVAL_NAMES[k % RIVAL_NAMES.size()]
 		bc.tag_color = Color(0.85, 0.85, 0.9)
 		bc.controller = FieldDriver.new(skill)
