@@ -108,18 +108,19 @@ func _race(cfg: Dictionary) -> void:
 		Game.start_championship(cfg["track"])
 	else:
 		Game.track_id = cfg["track"]
+	var previous_car: String = SaveManager.data["selected"][1]
+	var mirror := bool(cfg.get("mirror", false))
+	if mirror:
+		SaveManager.data["selected"][1] = SaveManager.get_selected(1)
 	Game.goto("race")
 	await _frames(3)
+	if mirror:
+		SaveManager.data["selected"][1] = previous_car
 	var race := get_tree().current_scene as RaceManager
 	if race == null:
 		_failures += 1
 		print("FAIL no race scene for ", cfg)
 		return
-	if cfg.get("mirror", false):
-		var soccer := race.game as CarSoccer
-		var first: Car = soccer.teams[0][0]
-		var second: Car = soccer.teams[1][0]
-		second.stats = CarStats.build(first.stats.id)
 	for h in race.humans:
 		if race.track_data.city:
 			(h as Car).controller = CityDriver.new(race.track_data, 9, 0.9)

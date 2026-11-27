@@ -45,7 +45,8 @@ func tick(dt: float) -> void:
 	var collected := false
 	for c in cars:
 		var car := c as Car
-		car.badge = Lang.t("CROWN") if race.mode == "tag" and car == holder else ""
+		# The world bitmap font draws Latin glyphs. The HUD is localized.
+		car.badge = "CROWN" if race.mode == "tag" and car == holder else ""
 		if race.mode == "collector" and not collected and car.global_position.distance_to(target) < 20.0:
 			points[car] += 1.0
 			car.scoring.total = int(points[car])

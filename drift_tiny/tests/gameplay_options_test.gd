@@ -151,7 +151,7 @@ func _test_party() -> void:
 	var holder: Car = party.holder
 	var challenger: Car = race.cars[1] if holder == race.cars[0] else race.cars[0]
 	party.tick(0.5)
-	_check(holder.scoring.total == 5 and holder.badge == Lang.t("CROWN"), "Crown holder alone accrues points")
+	_check(holder.scoring.total == 5 and holder.badge == "CROWN", "Crown holder alone accrues points")
 	holder.bumped.emit(challenger, 24.0)
 	_check(party.holder == holder, "Weak contact cannot steal the crown")
 	holder.bumped.emit(challenger, 26.0)
@@ -203,6 +203,7 @@ func _test_options() -> void:
 	_check(not race.day_cycle.enabled and not Game.raining and race.views.weathers[0].kind == "none", "Weather off disables simulation and particles")
 	race.free()
 
+	SaveManager.data["settings"]["dynamic_weather"] = true
 	Game.weather_enabled = true
 	Game.soccer_camera = "half"
 	race = _race("soccer", 2, 0, true)

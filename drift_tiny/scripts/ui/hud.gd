@@ -112,7 +112,7 @@ func _draw_race_info(w: float, info: Dictionary) -> void:
 	if race.mode in RaceManager.EVENT_SCORE_MODES:
 		# The mode already shows its own clock. Keep it below the score panels.
 		var line: String = race.mode_line(car)
-		var y := 76.0 if rival_cars.is_empty() else 102.0
+		var y := 84.0 if rival_cars.is_empty() else 110.0
 		_text_c(Vector2(w * 0.5, y), line, 14, PINK)
 		return
 	if not show_race_info:
@@ -227,6 +227,9 @@ func _draw_bottom(w: float, h: float) -> void:
 	if _message_t > 0.0 and _message != "":
 		var a := clampf(_message_t * 3.0, 0.0, 1.0)
 		var fs := 56 if _message_big else 18
+		var message_width := _font.get_string_size(_message, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		if message_width > w - 24.0:
+			fs = maxi(1, floori(fs * (w - 24.0) / message_width))
 		_text_c(Vector2(w * 0.5, h * 0.42), _message, fs, Color(_message_color, a), 6)
 	if info.get("wrong_way", false):
 		_text_c(Vector2(w * 0.5, h * 0.3), tr("WRONG WAY"), 30, Color("ff5a5a"), 4)
