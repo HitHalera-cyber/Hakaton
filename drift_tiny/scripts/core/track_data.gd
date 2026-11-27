@@ -478,6 +478,8 @@ func in_shortcut(p: Vector2) -> bool:
 
 ## Hazard under a point (searched near sample idx), or "".
 func hazard_at(pos: Vector2, idx: int) -> String:
+	if not Game.hazards_enabled and not arena:
+		return ""
 	var m := samples.size()
 	for h in hazards:
 		if arena:
