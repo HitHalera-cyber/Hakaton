@@ -4,6 +4,8 @@ extends Camera2D
 ## look-ahead, or frames several cars at once (shared-screen two-player mode).
 
 var targets: Array = []
+var field_view := "follow"
+var field_rect := Rect2()
 var min_zoom := 0.6
 var follow_speed := 6.0
 var lookahead := 0.32
@@ -42,6 +44,11 @@ func shake(amount: float) -> void:
 
 
 func _desired() -> Vector2:
+	if field_view == "full":
+		return field_rect.get_center()
+	if field_view == "half" and not targets.is_empty():
+		var center := field_rect.get_center()
+		return center + Vector2(field_rect.size.x * (-0.25 if _pos_of(targets[0]).x < center.x else 0.25), 0)
 	if targets.is_empty():
 		return global_position
 	if targets.size() == 1:
@@ -63,7 +70,15 @@ func _pos_of(n: Node2D) -> Vector2:
 
 func _process(delta: float) -> void:
 	_focus = _focus.lerp(_desired(), 1.0 - exp(-follow_speed * delta))
-	if targets.size() > 1:
+	if field_view != "follow":
+		var size := field_rect.size + Vector2(40, 40)
+		if field_view == "half":
+			size.x *= 0.5
+		var view := get_viewport_rect().size
+		var z := minf(view.x / size.x, view.y / size.y)
+		if z > 0.0:
+			zoom = Vector2.ONE * z
+	elif targets.size() > 1:
 		_fit_zoom(delta)
 	var off := Vector2.ZERO
 	if _shake > 0.01:
