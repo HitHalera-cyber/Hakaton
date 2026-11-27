@@ -14,6 +14,9 @@ var _skill: Widgets.OptionCycler
 var _role1: Widgets.OptionCycler
 var _role2: Widgets.OptionCycler
 var _cops: Widgets.OptionCycler
+var _football_options: Array = []
+var _weather: Widgets.OptionCycler
+var _hazards: Widgets.OptionCycler
 var _desc: Label
 var _record: Label
 var _preview: Widgets.TrackPreview
@@ -72,6 +75,17 @@ func _ready() -> void:
 	col.add_child(_bots)
 	_skill = Widgets.OptionCycler.new("BOT LEVEL", ["Rookie", "Pro", "Ace"], [0, 1, 2], Game.bot_skill)
 	col.add_child(_skill)
+	_football_options = [
+		Widgets.OptionCycler.new("MATCH TIME", ["1 min", "3 min", "5 min", "10 min", "Unlimited"], [60, 180, 300, 600, 0], [60, 180, 300, 600, 0].find(Game.soccer_time)),
+		Widgets.OptionCycler.new("GOAL LIMIT", ["3", "5", "10", "15", "Unlimited"], [3, 5, 10, 15, 0], [3, 5, 10, 15, 0].find(Game.soccer_goal_limit)),
+		Widgets.OptionCycler.new("BALL ASSIST", ["Off", "On"], [false, true], int(Game.soccer_aim)),
+		Widgets.OptionCycler.new("FOOTBALL CAMERA", ["Follow", "Half field", "Full field"], ["follow", "half", "full"], ["follow", "half", "full"].find(Game.soccer_camera))]
+	for opt in _football_options:
+		col.add_child(opt)
+	_weather = Widgets.OptionCycler.new("WEATHER", ["Off", "On"], [false, true], int(Game.weather_enabled))
+	col.add_child(_weather)
+	_hazards = Widgets.OptionCycler.new("ROAD HAZARDS", ["Off", "On"], [false, true], int(Game.hazards_enabled))
+	col.add_child(_hazards)
 	_view = Widgets.OptionCycler.new("2P SCREEN", ["Split screen", "Shared camera"], ["split", "shared"],
 			0 if Game.view_mode == "split" else 1)
 	col.add_child(_view)
@@ -158,6 +172,9 @@ func _on_players_changed() -> void:
 func _refresh_info() -> void:
 	var m: String = _mode.value()
 	_desc.text = tr(Game.MODES[m]["desc"])
+	for opt in _football_options:
+		opt.visible = m == "soccer"
+	_hazards.visible = not RaceManager.FIELD_MODES.has(m)
 	var arena: bool = m in ["gymkhana", "training"]
 	var city: bool = m in RaceManager.CITY_MODES or RaceManager.FIELD_MODES.has(m)
 	_laps.visible = not (m in ["practice", "championship", "gymkhana", "training", "tandem", "elimination"] or city)
@@ -209,6 +226,14 @@ func _on_start() -> void:
 	Game.view_mode = _view.value()
 	Game.bots = _bots.value()
 	Game.bot_skill = _skill.value()
+	Game.soccer_time = _football_options[0].value()
+	Game.soccer_goal_limit = _football_options[1].value()
+	if Game.soccer_time == 0 and Game.soccer_goal_limit == 0:
+		Game.soccer_goal_limit = 5
+	Game.soccer_aim = _football_options[2].value()
+	Game.soccer_camera = _football_options[3].value()
+	Game.weather_enabled = _weather.value()
+	Game.hazards_enabled = _hazards.value()
 	Game.roles = [_role1.value(), _role2.value()]
 	Game.cops = _cops.value()
 	SaveManager.set_setting("two_player_view", Game.view_mode)
