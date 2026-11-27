@@ -193,7 +193,7 @@ func _steer_bots() -> void:
 			var drv := car.controller as FieldDriver
 			if drv == null:
 				continue
-			drv.want_speed = 9999.0
+			drv.want_speed = [130.0, 210.0, 9999.0][clampi(Game.bot_skill, 0, 2)]
 			if members.size() >= 3 and k == members.size() - 1:
 				# Keeper: between the ball and the own goal.
 				drv.aim = own.lerp(ball, 0.25)
@@ -203,7 +203,7 @@ func _steer_bots() -> void:
 			var p := car.global_position
 			var lined_up := (ball - p).normalized().dot(to_goal) > 0.6 and p.distance_to(ball) < 140.0
 			if lined_up:
-				drv.aim = ball + to_goal * 20.0 + ball_v * 0.15
+				drv.aim = ball + to_goal * 20.0 + ball_v * [0.0, 0.15, 0.28][clampi(Game.bot_skill, 0, 2)]
 			else:
 				# Drive round the ball, not through it the wrong way.
 				var side := Vector2(-to_goal.y, to_goal.x)
