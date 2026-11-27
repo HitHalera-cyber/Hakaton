@@ -67,6 +67,10 @@ func _run() -> void:
 			await _race(1, "time_attack", tid, "split", 12.0, "world_%s" % tid)
 		get_tree().quit()
 		return
+	if "football" in OS.get_cmdline_user_args():
+		await _football_options()
+		get_tree().quit()
+		return
 	if "modes" in OS.get_cmdline_user_args():
 		await _modes()
 		get_tree().quit()
@@ -261,3 +265,36 @@ func _modes() -> void:
 			await _wait(0.3)
 			await _shot("m_%s_wide" % m)
 			race.photo.close()
+
+
+## Match setup, all football cameras and the two stadium party HUDs.
+func _football_options() -> void:
+	Lang.apply("ru")
+	Game.players = 2
+	Game.mode = "soccer"
+	Game.bots = 3
+	Game.goto("setup")
+	await _wait(0.25)
+	await _shot("football_setup")
+	for camera in ["follow", "half", "full"]:
+		Game.soccer_camera = camera
+		Game.view_mode = "shared" if camera == "half" else "split"
+		Game.goto("race")
+		await _wait(0.25)
+		var race := get_tree().current_scene as RaceManager
+		race._start_race()
+		await _wait(0.25)
+		await _shot("football_" + camera)
+	var race := get_tree().current_scene as RaceManager
+	(race.game as CarSoccer).score = [2, 1]
+	race._end_race()
+	await _wait(0.25)
+	await _shot("football_results")
+	for mode in ["tag", "collector"]:
+		Game.mode = mode
+		Game.goto("race")
+		await _wait(0.25)
+		race = get_tree().current_scene as RaceManager
+		race._start_race()
+		await _wait(0.25)
+		await _shot(mode)

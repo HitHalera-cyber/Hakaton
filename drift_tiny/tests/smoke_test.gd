@@ -1,7 +1,7 @@
 extends Node
 ## Headless smoke test: opens every menu, then plays one race per config with
 ## the CPU driving the "human" cars, and reports how each race ended.
-## Run:  godot --headless --path . --fixed-fps 60 res://tests/smoke_test.tscn [-- low]
+## Run: godot --headless --path . --fixed-fps 60 res://tests/smoke_test.tscn [-- low|football]
 
 const CONFIGS := [
 	{"players": 1, "mode": "time_attack", "track": "mountain"},
@@ -36,6 +36,16 @@ const CONFIGS := [
 	{"players": 1, "mode": "soccer", "track": "stadium", "bots": 3, "timeout": 200.0},
 	{"players": 2, "mode": "sumo", "track": "sumo", "bots": 2, "view": "shared", "timeout": 220.0},
 	{"players": 1, "mode": "gates", "track": "stadium", "bots": 2, "timeout": 200.0},
+	{"players": 1, "mode": "tag", "track": "stadium", "bots": 2},
+	{"players": 2, "mode": "collector", "track": "stadium", "bots": 2, "view": "shared"},
+]
+const FOOTBALL_CONFIGS := [
+	{"players": 1, "mode": "soccer", "track": "stadium", "bots": 0, "skill": 0},
+	{"players": 1, "mode": "soccer", "track": "stadium", "bots": 3, "skill": 1},
+	{"players": 1, "mode": "soccer", "track": "stadium", "bots": 5, "skill": 2},
+	{"players": 2, "mode": "soccer", "track": "stadium", "bots": 0, "skill": 1, "mirror": true},
+	{"players": 2, "mode": "soccer", "track": "stadium", "bots": 3, "skill": 1, "view": "shared", "mirror": true},
+	{"players": 2, "mode": "soccer", "track": "stadium", "bots": 5, "skill": 2, "mirror": true},
 ]
 const RACE_TIMEOUT := 110.0
 
@@ -63,11 +73,19 @@ func _run() -> void:
 		Game.goto(key)
 		await _frames(30)
 		print("SCENE ok: ", key, " -> ", get_tree().current_scene.name)
-	var only_new := "new" in OS.get_cmdline_user_args()
-	for k in CONFIGS.size():
-		if only_new and k < 20:
-			continue
-		await _race(CONFIGS[k])
+	var args := OS.get_cmdline_user_args()
+	if "football" in args:
+		for cfg in FOOTBALL_CONFIGS:
+			await _race(cfg)
+	else:
+		var first := 20 if "new" in args else 0
+		if first == 0:
+			for mode in Game.MODES:
+				if not CONFIGS.any(func(cfg): return cfg["mode"] == mode):
+					_failures += 1
+					push_error("Missing smoke test for mode " + mode)
+		for k in range(first, CONFIGS.size()):
+			await _race(CONFIGS[k])
 	print("SMOKE DONE, failures: ", _failures)
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -79,6 +97,11 @@ func _race(cfg: Dictionary) -> void:
 	Game.view_mode = cfg.get("view", "split")
 	Game.reverse = cfg.get("reverse", false)
 	Game.bots = cfg.get("bots", 0)
+	Game.bot_skill = cfg.get("skill", 1)
+	if cfg.has("skill"):
+		Game.soccer_time = 60
+		Game.soccer_goal_limit = 0
+		Game.soccer_aim = false
 	Game.roles = cfg.get("roles", ["robber", "cop"])
 	Game.cops = cfg.get("cops", 3)
 	if Game.mode == "championship":
@@ -92,11 +115,17 @@ func _race(cfg: Dictionary) -> void:
 		_failures += 1
 		print("FAIL no race scene for ", cfg)
 		return
+	if cfg.get("mirror", false):
+		var soccer := race.game as CarSoccer
+		for i in soccer.teams[0].size():
+			var left: Car = soccer.teams[0][i]
+			var right: Car = soccer.teams[1][i]
+			right.stats = CarStats.build(left.stats.id)
 	for h in race.humans:
 		if race.track_data.city:
 			(h as Car).controller = CityDriver.new(race.track_data, 9, 0.9)
 		elif race.track_data.field != "":
-			(h as Car).controller = FieldDriver.new(0.9)
+			(h as Car).controller = FieldDriver.new([0.8, 0.9, 1.0][Game.bot_skill])
 		else:
 			(h as Car).controller = AutopilotController.new(0.95, 0.0, 5)
 	if race.game and race.game.has_method("_update_drivers"):
@@ -104,9 +133,12 @@ func _race(cfg: Dictionary) -> void:
 	var t := 0.0
 	var limit := 45.0 if Game.mode == "practice" else float(cfg.get("runs_only", cfg.get("timeout", RACE_TIMEOUT)))
 	var replay_frames := 0
+	var first_half: Array = []
 	while t < limit + replay_frames / 60.0 and race.state != "results":
 		await get_tree().physics_frame
 		t += 1.0 / 60.0
+		if cfg.has("skill") and race.game.half == 1:
+			first_half = race.game.score.duplicate()
 		if race.state == "replay":
 			replay_frames += 1
 	var line := "%s %dP %s: state=%s t=%.1fs replay=%.1fs" % [Game.mode, Game.players, race.track_data.id, race.state, t, replay_frames / 60.0]
@@ -116,8 +148,16 @@ func _race(cfg: Dictionary) -> void:
 				(" out@%.0f" % float(info["out_at"])) if info.has("out_at") else ""]
 	if race.game:
 		line += " | " + str(race.game.title())
+	if cfg.has("skill"):
+		var soccer := race.game as CarSoccer
+		var second_half := [soccer.score[0] - first_half[0], soccer.score[1] - first_half[1]]
+		line += " | level=%d team_sizes=%d/%d goals_by_half=%s/%s" % [
+			Game.bot_skill, soccer.teams[0].size(), soccer.teams[1].size(), str(first_half), str(second_half)]
 	var ok := race.state == "results" or (Game.mode == "practice" and int(race.racers[race.humans[0]]["laps_done"]) >= 1) \
 			or (cfg.has("runs_only") and race.state == "racing")
+	if cfg.has("skill"):
+		var soccer := race.game as CarSoccer
+		ok = ok and soccer.half == 2 and soccer.teams[0].size() == soccer.teams[1].size()
 	if not ok:
 		_failures += 1
 	print(("RACE ok: " if ok else "RACE FAIL: ") + line)
