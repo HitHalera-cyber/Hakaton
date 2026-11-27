@@ -31,6 +31,7 @@ var _location_supported := false
 func _ready() -> void:
 	_location_supported = "location" in InputEventKey.new()
 	rebuild()
+	Input.joy_connection_changed.connect(func(_device, _connected): rebuild())
 
 
 ## (Re)creates all actions. Call after changing bindings or the pad layout.
@@ -64,8 +65,10 @@ func rebuild() -> void:
 func pad_devices() -> Array:
 	var layout := int(SaveManager.get_setting("pad_layout", 0))
 	if layout == 1:
-		return [-1, 0]
-	return [0, 1]
+		var connected := Input.get_connected_joypads()
+		return [-1, connected[0] if connected.size() > 0 else 0]
+	var connected := Input.get_connected_joypads()
+	return [connected[0] if connected.size() > 0 else 0, connected[1] if connected.size() > 1 else 1]
 
 
 func _key_events(action: String) -> Array:
