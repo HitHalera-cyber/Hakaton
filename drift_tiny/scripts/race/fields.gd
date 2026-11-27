@@ -4,6 +4,9 @@ extends RefCounted
 ## sumo ring (a round platform above a glowing void, no walls at all).
 
 
+const GOAL_DEPTH := 44.0
+
+
 static func build(t: Track) -> void:
 	var data := t.data
 	if data.field == "stadium":
@@ -21,7 +24,7 @@ static func _stadium_walls(t: Track) -> void:
 	var r := t.data.arena_rect
 	var gh := t.data.goal_h * 0.5
 	var cy := r.get_center().y
-	var depth := 44.0
+	var depth := GOAL_DEPTH
 	var pts := [
 		# top, right side down to the goal, the goal box, right side below...
 		[r.position, Vector2(r.end.x, r.position.y)],
@@ -104,7 +107,7 @@ static func draw_stadium(t: Track, ci: Node2D) -> void:
 		tb.rect(box, line, false, 2.0)
 		tb.circle(Vector2(gx - side * 95.0, c.y), 3.0, line)
 		# Goal box floor: blue on the left, red on the right.
-		var gr := Rect2(gx if side > 0.0 else gx - 44.0, c.y - data.goal_h * 0.5, 44.0, data.goal_h)
+		var gr := Rect2(gx if side > 0.0 else gx - GOAL_DEPTH, c.y - data.goal_h * 0.5, GOAL_DEPTH, data.goal_h)
 		tb.rect(gr, Color("2f3550") if side < 0.0 else Color("502f35"))
 		var col := Color("3a7bff") if side < 0.0 else Color("ff3a4a")
 		tb.line(Vector2(gx, c.y - data.goal_h * 0.5), Vector2(gx, c.y + data.goal_h * 0.5), Color(col, 0.9), 3.0)
@@ -129,7 +132,7 @@ static func draw_stadium_top(t: Track, ci: Node2D) -> void:
 	# Goal frames and nets.
 	for side in [-1.0, 1.0]:
 		var gx: float = r.position.x if side < 0.0 else r.end.x
-		var back: float = gx + side * 44.0
+		var back: float = gx + side * GOAL_DEPTH
 		var col := Color("3a7bff") if side < 0.0 else Color("ff3a4a")
 		var top := c.y - data.goal_h * 0.5
 		var bot := c.y + data.goal_h * 0.5

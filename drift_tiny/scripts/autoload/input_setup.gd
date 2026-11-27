@@ -41,6 +41,7 @@ func rebuild() -> void:
 		for a in ACTIONS:
 			var action := "p%d_%s" % [p, a]
 			if InputMap.has_action(action):
+				Input.action_release(action)
 				InputMap.erase_action(action)
 			InputMap.add_action(action, 0.25)
 			for ev in _key_events(action):
@@ -60,15 +61,17 @@ func rebuild() -> void:
 		InputMap.action_add_event("pause", start)
 
 
-## Which joypad device each player uses. Layout 0: pad 0 -> P1, pad 1 -> P2.
-## Layout 1: P1 keyboard only, pad 0 -> P2 (one pad, one keyboard).
+## Assign connected pads in device order, with distinct fallback slots.
 func pad_devices() -> Array:
-	var layout := int(SaveManager.get_setting("pad_layout", 0))
+	return _assign_pads(Input.get_connected_joypads(), int(SaveManager.get_setting("pad_layout", 0)))
+
+
+func _assign_pads(pads: Array[int], layout: int) -> Array:
+	var first := pads[0] if not pads.is_empty() else 0
 	if layout == 1:
-		var connected := Input.get_connected_joypads()
-		return [-1, connected[0] if connected.size() > 0 else 0]
-	var pads := Input.get_connected_joypads()
-	return [pads[0] if pads.size() > 0 else 0, pads[1] if pads.size() > 1 else (1 if pads.is_empty() or pads[0] != 1 else 0)]
+		return [-1, first]
+	var second := pads[1] if pads.size() > 1 else (0 if first != 0 else 1)
+	return [first, second]
 
 
 func _key_events(action: String) -> Array:

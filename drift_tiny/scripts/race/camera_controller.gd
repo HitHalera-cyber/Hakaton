@@ -71,9 +71,10 @@ func _pos_of(n: Node2D) -> Vector2:
 func _process(delta: float) -> void:
 	_focus = _focus.lerp(_desired(), 1.0 - exp(-follow_speed * delta))
 	if field_view != "follow":
-		var size := field_rect.size + Vector2(40, 40)
+		var size := field_rect.size
 		if field_view == "half":
 			size.x *= 0.5
+		size += Vector2(2.0 * Fields.GOAL_DEPTH + 40.0, 40.0)
 		var view := get_viewport_rect().size
 		var z := minf(view.x / size.x, view.y / size.y)
 		if z > 0.0:

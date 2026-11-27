@@ -75,7 +75,6 @@ func build_views() -> void:
 		var cam := CameraController.new()
 		cam.shake_enabled = bool(SaveManager.get_setting("camera_shake", true))
 		vp.add_child(cam)
-		cam.set_bounds(track_data.bounds)
 		cam.post_material = svc.material as ShaderMaterial
 		if view_count == 1:
 			cam.targets = humans.duplicate()
@@ -84,6 +83,8 @@ func build_views() -> void:
 		if Game.mode == "soccer" and Game.soccer_camera != "follow":
 			cam.field_rect = track_data.arena_rect
 			cam.field_view = Game.soccer_camera
+		else:
+			cam.set_bounds(track_data.bounds)
 		cam.snap_to_targets()
 		cameras.append(cam)
 		var layer := CanvasLayer.new()
