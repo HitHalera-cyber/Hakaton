@@ -9,7 +9,14 @@ const TIME := 180.0
 const GOALS_TO_WIN := 5
 const BALL_R := 8.0
 const CAR_R := 9.0
-const GOAL_POINTS := 1500
+const GOAL_POINTS := 3
+const ASSIST_POINTS := 2
+var half := 1
+var previous_touch: Car
+var assists: Dictionary = {}
+var saves: Dictionary = {}
+var incredible_saves: Dictionary = {}
+var save_cooldown := 0.0
 
 var race: RaceManager
 var teams: Array = [[], []]      # 0 blue attacks right, 1 red attacks left
@@ -28,6 +35,9 @@ func setup(the_race: RaceManager, blue: Array, red: Array) -> void:
 	for t in 2:
 		for c in teams[t]:
 			goals[c] = 0
+			assists[c] = 0
+			saves[c] = 0
+			incredible_saves[c] = 0
 			(c as Car).badge = "BLUE" if t == 0 else "RED"
 			(c as Car).badge_color = Color("6aa0ff") if t == 0 else Color("ff6a6a")
 	kickoff()
@@ -37,22 +47,36 @@ func team_of(c: Car) -> int:
 	return 0 if c in teams[0] else 1
 
 
+func attacks_right(t: int) -> bool:
+	return (t == 0) == (half == 1)
+
+
 func kickoff() -> void:
+	last_touch = null
+	previous_touch = null
 	var r := race.track_data.arena_rect
 	var c := r.get_center()
 	ball = c
 	ball_v = Vector2.ZERO
 	for t in 2:
-		var side := -1.0 if t == 0 else 1.0
+		var side := -1.0 if attacks_right(t) else 1.0
 		var n: int = (teams[t] as Array).size()
 		for k in n:
 			var car := teams[t][k] as Car
 			var y := c.y + (k - (n - 1) * 0.5) * 70.0
-			car.place(Vector2(c.x + side * (160.0 + (k % 2) * 90.0), y), 0.0 if t == 0 else PI)
+			car.place(Vector2(c.x + side * (160.0 + (k % 2) * 90.0), y), 0.0 if attacks_right(t) else PI)
 			car.velocity = Vector2.ZERO
 
 
 func tick(dt: float) -> void:
+	save_cooldown = maxf(0.0, save_cooldown - dt)
+	var halftime := (Game.soccer_time > 0 and race.race_time >= Game.soccer_time * 0.5) or (Game.soccer_time == 0 and score[0] + score[1] >= ceili(Game.soccer_goal_limit * 0.5))
+	if half == 1 and halftime:
+		half = 2
+		_pause = 0.0
+		kickoff()
+		race.views.message_all("HALF TIME — SWITCH SIDES", Color.WHITE, 2.0)
+		return
 	_steer_bots()
 	if _pause > 0.0:
 		_pause -= dt
@@ -78,8 +102,24 @@ func tick(dt: float) -> void:
 				var along := rel.dot(n)
 				if along < 0.0:
 					var kick := 1.25 if car.boost_t > 0.0 else 1.0
+					var was_shot := _threatens_goal(t, ball_v)
+					var shot_speed := ball_v.length()
 					ball_v = car.velocity * kick + (rel - n * along * 1.7)
 					ball_v += n * 40.0
+					if Game.soccer_aim and car in race.humans and car.velocity.length() > 50.0:
+						var target := Vector2(r.end.x if attacks_right(t) else r.position.x, cy)
+						var direction := (target - ball).normalized()
+						if ball_v.normalized().dot(direction) > 0.8:
+							ball_v = ball_v.lerp(direction * ball_v.length(), 0.12)
+					if was_shot and not _threatens_goal(t, ball_v) and last_touch and team_of(last_touch) != t and save_cooldown <= 0.0:
+						var spectacular := shot_speed > 180.0 and absf(ball.x - (r.position.x if attacks_right(t) else r.end.x)) < 90.0
+						saves[car] += 1
+						if spectacular:
+							incredible_saves[car] += 1
+						_award(car, 2 if spectacular else 1, "INCREDIBLE SAVE" if spectacular else "SAVE")
+						save_cooldown = 0.75
+					if last_touch != car:
+						previous_touch = last_touch if last_touch and team_of(last_touch) == t else null
 					last_touch = car
 					if absf(along) > 150.0:
 						AudioManager.play("bump", 1.3, -8.0)
@@ -99,9 +139,23 @@ func tick(dt: float) -> void:
 			ball.x = r.end.x - BALL_R
 			ball_v.x = -absf(ball_v.x) * 0.8
 	elif ball.x < r.position.x - BALL_R:
-		_goal(1)
+		_goal(1 if half == 1 else 0)
 	elif ball.x > r.end.x + BALL_R:
-		_goal(0)
+		_goal(0 if half == 1 else 1)
+
+
+func _threatens_goal(t: int, v: Vector2) -> bool:
+	var r := race.track_data.arena_rect
+	var x := r.position.x if attacks_right(t) else r.end.x
+	if absf(v.x) < 1.0:
+		return false
+	var seconds := (x - ball.x) / v.x
+	return seconds > 0.0 and seconds < 1.0 and absf(ball.y + v.y * seconds - r.get_center().y) < race.track_data.goal_h * 0.5 - BALL_R
+
+
+func _award(car: Car, points: int, label: String) -> void:
+	car.scoring.total += points
+	car.scoring.popup.emit(label, points, "zone")
 
 
 func _goal(team: int) -> void:
@@ -110,8 +164,10 @@ func _goal(team: int) -> void:
 	var text := Lang.t("GOAL! BLUE") if team == 0 else Lang.t("GOAL! RED")
 	if who and team_of(who) == team:
 		goals[who] = int(goals[who]) + 1
-		who.scoring.total += GOAL_POINTS
-		who.scoring.popup.emit(Lang.t("GOAL!"), GOAL_POINTS, "zone")
+		_award(who, GOAL_POINTS, Lang.t("GOAL!"))
+		if previous_touch and previous_touch != who and team_of(previous_touch) == team:
+			assists[previous_touch] += 1
+			_award(previous_touch, ASSIST_POINTS, "ASSIST")
 		text += " — " + race.short_name(who)
 	elif who:
 		text += " — " + Lang.t("own goal by %s") % race.short_name(who)
@@ -129,8 +185,8 @@ func _steer_bots() -> void:
 	var r := race.track_data.arena_rect
 	var cy := r.get_center().y
 	for t in 2:
-		var target := Vector2(r.end.x + 20.0, cy) if t == 0 else Vector2(r.position.x - 20.0, cy)
-		var own := Vector2(r.position.x + 30.0, cy) if t == 0 else Vector2(r.end.x - 30.0, cy)
+		var target := Vector2(r.end.x + 20.0, cy) if attacks_right(t) else Vector2(r.position.x - 20.0, cy)
+		var own := Vector2(r.position.x + 30.0, cy) if attacks_right(t) else Vector2(r.end.x - 30.0, cy)
 		var members: Array = teams[t]
 		for k in members.size():
 			var car := members[k] as Car
@@ -158,13 +214,13 @@ func _steer_bots() -> void:
 
 
 func is_done() -> bool:
-	return race.race_time >= TIME or score[0] >= GOALS_TO_WIN or score[1] >= GOALS_TO_WIN
+	return (Game.soccer_time > 0 and race.race_time >= Game.soccer_time) or (Game.soccer_goal_limit > 0 and maxi(score[0], score[1]) >= Game.soccer_goal_limit)
 
 
 func mode_line(car: Car) -> String:
-	var t := RaceHUD.format_time(maxf(TIME - race.race_time, 0.0)).substr(0, 5)
-	var mine := Lang.t("YOU: BLUE →") if team_of(car) == 0 else Lang.t("YOU: ← RED")
-	return Lang.t("BLUE %d : %d RED   %s   %s") % [score[0], score[1], t, mine]
+	var t := RaceHUD.format_time(maxf(Game.soccer_time - race.race_time, 0.0) if Game.soccer_time > 0 else race.race_time).substr(0, 5)
+	var mine := ("BLUE" if team_of(car) == 0 else "RED") + (" →" if attacks_right(team_of(car)) else " ←")
+	return "BLUE %d : %d RED  H%d %s  %s  PTS %d" % [score[0], score[1], half, t, mine, car.scoring.total]
 
 
 func title() -> String:
@@ -174,7 +230,7 @@ func title() -> String:
 
 
 func cell(c: Car) -> String:
-	return (Lang.t("BLUE") if team_of(c) == 0 else Lang.t("RED")) + " · " + Lang.t("%d goals") % int(goals.get(c, 0))
+	return (Lang.t("BLUE") if team_of(c) == 0 else Lang.t("RED")) + " · " + "%dG %dA %dS (%d super)" % [goals.get(c, 0), assists.get(c, 0), saves.get(c, 0), incredible_saves.get(c, 0)]
 
 
 func draw_world(ci: CanvasItem) -> void:
